@@ -211,7 +211,7 @@ const Fort = (() => {
     scale = zoomFar || build.on ? far : near;
     const vw = cv.width / scale, vh = cv.height / scale;
     // far view holds still on the fort; build mode and near view follow you
-    const fx = zoomFar && !build.on ? (IN.x0 + IN.x1) / 2 : me.x, fy = zoomFar && !build.on ? (IN.y0 + IN.y1) / 2 - 10 : me.y;
+    const fx = zoomFar && !build.on ? (IN.x0 + IN.x1) / 2 : me.x, fy = zoomFar && !build.on ? (IN.y0 + IN.y1) / 2 + 8 : me.y;
     camX = clamp(fx - vw / 2, 0, Math.max(0, W_PX - vw)); camY = clamp(fy - vh / 2, 0, Math.max(0, H_PX - vh));
     if (vw > W_PX) camX = (W_PX - vw) / 2; if (vh > H_PX) camY = (H_PX - vh) / 2;
   }
@@ -255,7 +255,12 @@ const Fort = (() => {
     add(392, () => { ctx.drawImage(Sprites.building('firepit'), B.fire.at[0], B.fire.at[1]); if (G.min > 17 * 60 || G.min < 7 * 60 || G.phase === 'night') Sprites.fire(ctx, B.fire.at[0] + 12, B.fire.at[1] + 10, t, 1.3) });
     for (const [px, py] of PLATFORMS) add(py + 54, () => ctx.drawImage(Sprites.building('platform'), px, py));
     // markers for the dead, by the gate
-    G.markers.forEach((m, i) => { const x = 360 + (i % 8) * 9, y = 546 + Math.floor(i / 8) * 10; add(y, () => { ctx.fillStyle = '#25304a'; ctx.fillRect(x - 1, y - 12, 4, 13); ctx.fillRect(x - 4, y - 9, 10, 3); ctx.fillStyle = '#9d5941'; ctx.fillRect(x, y - 11, 2, 11); ctx.fillRect(x - 3, y - 8, 8, 1) }) });
+    G.markers.forEach((m, i) => { const x = 360 + (i % 8) * 9, y = 546 + Math.floor(i / 8) * 10; add(y, () => { // a carved post with a peaked top, tied with a strip of the person's own coat colour
+      const c = (PERSON[m.id] || {}).coat || [200, 120, 80];
+      ctx.fillStyle = '#25304a'; ctx.fillRect(x - 2, y - 12, 5, 13); ctx.fillRect(x - 1, y - 14, 3, 2);
+      ctx.fillStyle = '#9d5941'; ctx.fillRect(x - 1, y - 11, 3, 11); ctx.fillRect(x, y - 13, 1, 2);
+      ctx.fillStyle = 'rgb(' + c.join(',') + ')'; ctx.fillRect(x - 1, y - 8, 3, 2);
+      ctx.fillStyle = '#e8c79a'; ctx.fillRect(x, y - 11, 1, 1) }) });
     // the wall
     for (const s of G.wall) {
       const x = s.x * T, y = (s.y + 1) * T;

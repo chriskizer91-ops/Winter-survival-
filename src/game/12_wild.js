@@ -213,6 +213,7 @@ const Wild = (() => {
     const s = Input.stick(), look = Input.takeLook(), aiming = Hunt.aiming(); Input.takeTaps(); // taps mean nothing out here
     const sens = aiming ? .0016 * (Hunt.fov() / 66) * 3 : .0052;
     me.yaw -= look.x * sens; me.pitch = clamp(me.pitch - look.y * sens, -1.1, .9);
+    if (me.face != null) { const dy = wrapAngle(me.face - me.yaw); me.yaw += dy * Math.min(1, dt * 4); me.pitch *= 1 - Math.min(1, dt * 4); if (Math.abs(dy) < .03) me.face = null } // turn to what matters
     if (task || aiming || bear && bear.encounter) { me.speed = 0; return }
     const mag = s.mag;
     let sp = mag < .1 ? 0 : me.riding ? 7.2 : mag > .88 || s.run ? 3.1 : 1.45 * (.4 + .6 * mag / .88);
@@ -366,15 +367,15 @@ const Wild = (() => {
     if (!bear || bear.state === 'gone') return;
     const dx = me.x - bear.x, dz = me.z - bear.z, d = Math.hypot(dx, dz);
     bear.ph += dt;
-    if (bear.state === 'come') { bear.x += dx / d * 3 * dt; bear.z += dz / d * 3 * dt; bear.h = Math.atan2(dz, dx); if (d < 30) { bear.state = 'face'; bear.encounter = true; Sound.play('warn'); UI.toast('<b>A short-faced bear stands up, thirty paces off.</b>', 4000) } }
+    if (bear.state === 'come') { bear.x += dx / d * 3 * dt; bear.z += dz / d * 3 * dt; bear.h = Math.atan2(dz, dx); if (d < 30) { bear.state = 'face'; bear.encounter = true; me.face = Math.atan2(-(bear.x - me.x), -(bear.z - me.z)); Sound.play('warn'); UI.toast('<b>A short-faced bear stands up, thirty paces off.</b>', 4000) } }
     else if (bear.state === 'leave') { bear.x -= dx / d * 5 * dt; bear.z -= dz / d * 5 * dt; bear.h = Math.atan2(-dz, -dx); if (d > 120) bear.state = 'gone' }
-    else if (bear.state === 'charge') { bear.x += dx / d * 9 * dt; bear.z += dz / d * 9 * dt; if (d < 3) { mauled(); bear.state = 'leave' } }
+    else if (bear.state === 'charge') { bear.h = Math.atan2(dz, dx); bear.x += dx / d * 9 * dt; bear.z += dz / d * 9 * dt; if (d < 3) { mauled(); bear.state = 'leave' } }
   }
   function bearChoice(kind) {
     const n = 1 + G.party.members.length, nearFire = fire && Math.hypot(me.x - fire.x, me.z - fire.z) < 8 && G.min < fire.until;
     bear.encounter = false;
-    if (kind === 'shout') { if (Math.random() < .3 + .12 * n + (nearFire ? .3 : 0)) { bear.state = 'leave'; G.score.drivenOff++; UI.toast('All of you shout and raise your arms. The bear drops, huffs, and walks away.', 4500) } else { bear.state = 'charge'; UI.toast('It comes on anyway!') } }
-    else if (kind === 'back') { if (Math.random() < .5) { bear.state = 'leave'; UI.toast('You back away slowly. The bear loses interest.') } else { bear.state = 'charge'; UI.toast('It follows — and charges!') } }
+    if (kind === 'shout') { if (Math.random() < .3 + .12 * n + (nearFire ? .3 : 0)) { bear.state = 'leave'; G.score.drivenOff++; UI.toast('All of you shout and raise your arms. The bear drops, huffs, and walks away.', 4500) } else { bear.state = 'charge'; me.face = Math.atan2(-(bear.x - me.x), -(bear.z - me.z)); UI.toast('<b>It comes on anyway!</b> Shoot, or brace.') } }
+    else if (kind === 'back') { if (Math.random() < .5) { bear.state = 'leave'; UI.toast('You back away slowly. The bear loses interest.') } else { bear.state = 'charge'; me.face = Math.atan2(-(bear.x - me.x), -(bear.z - me.z)); UI.toast('<b>It follows — and charges!</b>') } }
     else if (kind === 'shoot') {
       if (G.s.cartridges < 1) { bear.encounter = true; return UI.toast('No cartridges.') }
       G.s.cartridges--; G.s.brass = (G.s.brass || 0) + 1; Sound.play('thump');
@@ -418,6 +419,10 @@ const Wild = (() => {
   function actions() {
     if (Hunt.busy()) return;
     const acts = [];
+    if (bear && bear.state === 'charge') {
+      acts.push({ label: 'Shoot · ' + G.s.cartridges, cls: 'red big', fn: () => bearChoice('shoot') });
+      return UI.actions(acts);
+    }
     if (bear && bear.encounter) {
       acts.push({ label: 'Shout together', cls: 'gold', fn: () => bearChoice('shout') }, { label: 'Back away slowly', fn: () => bearChoice('back') }, { label: 'Shoot · ' + G.s.cartridges, cls: 'red', fn: () => bearChoice('shoot') });
       return UI.actions(acts);
@@ -586,7 +591,7 @@ const Wild = (() => {
   }
 
   return {
-    enter, leave, update, draw, me, allElk, startFlee, take, words, capacity, load, say, companion,
+    enter, leave, update, draw, me, allElk, startFlee, take, words, capacity, load, say, companion, spawnBear,
     get active() { return active }, get herd() { return herd }, get band() { return band }, get bear() { return bear }, get mammoths() { return mammoths }, get t() { return t }, get onIce() { return me.onIce }
   };
 })();
